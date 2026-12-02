@@ -1,3 +1,4 @@
+
 import os
 import psycopg2
 from psycopg2.extras import execute_values
@@ -75,3 +76,80 @@ def ambil_data(database_url, nama_komoditas):
 
     finally:
         conn.close()
+
+
+def simpan_data(data):
+    if not DBS_CABAI_SUMUT:
+        raise ValueError(
+            "Connection string DBS_CABAI_SUMUT belum tersedia."
+        )
+
+    conn = psycopg2.connect(
+        DBS_CABAI_SUMUT,
+        sslmode="require",
+        connect_timeout=20
+    )
+
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                if data:
+                    query = """
+                        INSERT INTO public.cabai_pusat (
+                            kode_cabai,
+                            tahun,
+                            kabupaten,
+                            komoditas,
+                            produksi_kw,
+                            harga_produsen_per_kg,
+                            harga_konsumen_per_kg
+                        )
+                        VALUES %s
+                        ON CONFLICT (kode_cabai)
+                        DO UPDATE SET
+                            tahun = EXCLUDED.tahun,
+                            kabupaten = EXCLUDED.kabupaten,
+                            komoditas = EXCLUDED.komoditas,
+                            produksi_kw = EXCLUDED.produksi_kw,
+                            harga_produsen_per_kg = EXCLUDED.harga_produsen_per_kg,
+                            harga_konsumen_per_kg = EXCLUDED.harga_konsumen_per_kg,
+                            updated_at = NOW()
+                    """
+
+                    execute_values(cur, query, data)
+
+        print(
+            f"{len(data)} data berhasil disimpan "
+            "ke database utama."
+        )
+
+    finally:
+        conn.close()
+
+
+def main():
+    print("======================================")
+    print("SIMONICA-SU DATABASE SYNCHRONIZATION")
+    print("======================================")
+
+    data_cmk = ambil_data(DBS_CMK, "Cabai Merah Keriting")
+    data_cr = ambil_data(DBS_CR, "Cabai Rawit")
+
+    seluruh_data = data_cmk + data_cr
+
+    print(f"Total data CMK: {len(data_cmk)}")
+    print(f"Total data CR: {len(data_cr)}")
+    print(f"Total seluruh data: {len(seluruh_data)}")
+
+    if not seluruh_data:
+        raise ValueError(
+            "Kedua database sumber tidak memiliki data."
+        )
+
+    simpan_data(seluruh_data)
+
+    print("SINKRONISASI BERHASIL!")
+
+
+if __name__ == "__main__":
+    main()
