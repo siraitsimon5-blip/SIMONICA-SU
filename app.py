@@ -1,697 +1,498 @@
-import streamlit as st
+import os
+import numpy as np
 import pandas as pd
-import psycopg2
 import plotly.express as px
-
+import streamlit as st
 
 # ==========================================
-# 1. KONFIGURASI HALAMAN
+# 1. KONFIGURASI HALAMAN (WAJIB DI ATAS)
 # ==========================================
-
 st.set_page_config(
-    page_title="SIMONICA-SU | Monitoring Cabai",
+    page_title="SIMONICA-SU | Monitoring Cabai Sumatera Utara",
     page_icon="🌶️",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
-MERAH = "#B91C1C"
-MERAH_MUDA = "#DC2626"
-HIJAU = "#15803D"
-EMAS = "#D97706"
-TEKS_UTAMA = "#0F172A"
-TEKS_MUTED = "#64748B"
-GARIS = "#E2E8F0"
-
-
 # ==========================================
-# 2. DESAIN WEBSITE
+# 2. FUNGSI BANTUAN & LOAD DATA
 # ==========================================
+KABUPATEN_SUMUT = [
+    "Kab. Asahan",
+    "Kab. Batu Bara",
+    "Kab. Dairi",
+    "Kab. Deli Serdang",
+    "Kab. Humbang Hasundutan",
+    "Kab. Karo",
+    "Kab. Labuhanbatu",
+    "Kab. Labuhanbatu Selatan",
+    "Kab. Labuhanbatu Utara",
+    "Kab. Langkat",
+    "Kab. Mandailing Natal",
+    "Kab. Nias",
+    "Kab. Nias Barat",
+    "Kab. Nias Selatan",
+    "Kab. Nias Utara",
+    "Kab. Padang Lawas",
+    "Kab. Padang Lawas Utara",
+    "Kab. Pakpak Bharat",
+    "Kab. Samosir",
+    "Kab. Serdang Bedagai",
+    "Kab. Simalungun",
+    "Kab. Tapanuli Selatan",
+    "Kab. Tapanuli Tengah",
+    "Kab. Tapanuli Utara",
+    "Kab. Toba",
+    "Kota Binjai",
+    "Kota Gunungsitoli",
+    "Kota Medan",
+    "Kota Padangsidimpuan",
+    "Kota Pematangsiantar",
+    "Kota Sibolga",
+    "Kota Tanjungbalai",
+    "Kota Tebing Tinggi",
+]
 
-st.markdown("""
-<style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-
-    html, body, [class*="css"] {
-        font-family: 'Plus Jakarta Sans', sans-serif;
-    }
-
-    .stApp {
-        background-color: #F4F6F9;
-        color: #0F172A;
-    }
-
-    [data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #FFFDFD 0%, #FEF2F2 100%);
-        border-right: 1px solid #FECACA;
-    }
-
-    [data-testid="stSidebar"] .block-container {
-        padding-top: 1.5rem;
-    }
-
-    .block-container {
-        padding-top: 1.5rem;
-        padding-bottom: 2.5rem;
-        max-width: 1360px;
-    }
-
-    .hero {
-        background: linear-gradient(125deg, #7F1D1D 0%, #B91C1C 52%, #DC2626 100%);
-        padding: 32px 36px;
-        border-radius: 20px;
-        color: #FFFFFF;
-        margin-bottom: 14px;
-        box-shadow: 0 12px 28px -10px rgba(185, 28, 28, 0.35);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-    }
-
-    .hero-badge {
-        display: inline-block;
-        background: rgba(255, 255, 255, 0.16);
-        color: #FEF2F2;
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        padding: 5px 12px;
-        border-radius: 999px;
-        margin-bottom: 12px;
-    }
-
-    .hero h1 {
-        color: #FFFFFF;
-        font-size: 34px;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        margin: 0 0 8px 0;
-        line-height: 1.2;
-    }
-
-    .hero p {
-        color: #FEE2E2;
-        font-size: 15px;
-        line-height: 1.6;
-        margin: 0;
-        max-width: 780px;
-    }
-
-    .status-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-radius: 12px;
-        padding: 10px 16px;
-        margin-bottom: 20px;
-        font-size: 13px;
-        color: #475569;
-    }
-
-    .status-pill {
-        background: #FEF2F2;
-        color: #B91C1C;
-        font-weight: 700;
-        padding: 4px 10px;
-        border-radius: 8px;
-        border: 1px solid #FECACA;
-    }
-
-    .section-title {
-        color: #0F172A;
-        font-size: 20px;
-        font-weight: 700;
-        letter-spacing: -0.01em;
-        margin: 10px 0 14px 0;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-
-    .card-heading {
-        color: #0F172A;
-        font-size: 16px;
-        font-weight: 700;
-        margin: 0 0 4px 0;
-    }
-
-    .card-subtitle {
-        color: #64748B;
-        font-size: 12.5px;
-        margin: 0 0 14px 0;
-    }
-
-    [data-testid="stMetric"] {
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-top: 4px solid #B91C1C;
-        padding: 18px 20px;
-        border-radius: 16px;
-        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
-        transition: transform 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    [data-testid="stMetric"]:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
-    }
-
-    [data-testid="stMetricLabel"] {
-        color: #64748B;
-        font-size: 13px;
-        font-weight: 600;
-    }
-
-    [data-testid="stMetricValue"] {
-        color: #0F172A;
-        font-size: 26px;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-    }
-
-    [data-testid="stDataFrame"] {
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-radius: 14px;
-        padding: 6px;
-        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
-    }
-
-    div.stDownloadButton > button,
-    div.stButton > button {
-        background-color: #B91C1C;
-        color: #FFFFFF;
-        border: none;
-        border-radius: 10px;
-        padding: 0.55rem 1.1rem;
-        font-weight: 600;
-        box-shadow: 0 4px 12px rgba(185, 28, 28, 0.2);
-    }
-
-    div.stDownloadButton > button:hover,
-    div.stButton > button:hover {
-        background-color: #991B1B;
-        color: #FFFFFF;
-    }
-
-    .footer-box {
-        text-align: center;
-        color: #64748B;
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-radius: 16px;
-        padding: 18px 20px;
-        margin-top: 24px;
-        font-size: 13px;
-    }
-
-    footer {
-        visibility: hidden;
-    }
-</style>
-""", unsafe_allow_html=True)
+KOMODITAS_LIST = ["Cabai Merah", "Cabai Rawit"]
 
 
-def style_chart(fig, height=380, xaxis_title=None, yaxis_title=None, rotate_x=False):
-    fig.update_layout(
-        template="plotly_white",
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family="Plus Jakarta Sans, sans-serif", color=TEKS_UTAMA, size=12),
-        height=height,
-        margin=dict(t=24, b=24, l=16, r=16),
-        legend=dict(
-            orientation="h",
-            yanchor="bottom",
-            y=1.02,
-            xanchor="right",
-            x=1,
-            title_text=""
-        ),
-        hoverlabel=dict(
-            bgcolor="#0F172A",
-            font_size=12,
-            font_family="Plus Jakarta Sans, sans-serif"
-        )
+def generate_sample_data() -> pd.DataFrame:
+    """Data contoh bila file dataset lokal belum tersedia."""
+    rng = np.random.default_rng(42)
+    rows = []
+    years = ["2021", "2022", "2023", "2024"]
+    kab_subset = KABUPATEN_SUMUT[:22]
+
+    for yr in years:
+        for kab in kab_subset:
+            for kom in KOMODITAS_LIST:
+                base_prod = rng.uniform(5000, 95000) if kom == "Cabai Merah" else rng.uniform(2500, 55000)
+                produsen = rng.uniform(19000, 32000)
+                konsumen = produsen + rng.uniform(10000, 24000)
+                rows.append(
+                    {
+                        "Tahun": yr,
+                        "Kabupaten": kab,
+                        "Komoditas": kom,
+                        "Produksi_kw": round(float(base_prod), 2),
+                        "Luas_Panen_ha": round(float(base_prod / rng.uniform(80, 140)), 2),
+                        "Harga_Produsen": round(float(produsen), 0),
+                        "Harga_Konsumen": round(float(konsumen), 0),
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
+def normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Menyesuaikan variasi nama kolom umum agar konsisten."""
+    rename_map = {}
+    for col in df.columns:
+        c_low = col.strip().lower()
+        if c_low in ["tahun", "year"]:
+            rename_map[col] = "Tahun"
+        elif c_low in ["kabupaten", "kabupaten/kota", "kab_kota", "wilayah", "daerah"]:
+            rename_map[col] = "Kabupaten"
+        elif c_low in ["komoditas", "jenis_cabai", "jenis cabai", "kategori"]:
+            rename_map[col] = "Komoditas"
+        elif "produksi" in c_low:
+            rename_map[col] = "Produksi_kw"
+        elif "luas" in c_low or "panen" in c_low:
+            rename_map[col] = "Luas_Panen_ha"
+        elif "produsen" in c_low or "petani" in c_low:
+            rename_map[col] = "Harga_Produsen"
+        elif "konsumen" in c_low or "eceran" in c_low or "pasar" in c_low:
+            rename_map[col] = "Harga_Konsumen"
+
+    df = df.rename(columns=rename_map).copy()
+
+    # Pastikan kolom wajib tersedia
+    if "Tahun" not in df.columns:
+        df["Tahun"] = "2024"
+    if "Kabupaten" not in df.columns:
+        df["Kabupaten"] = "Kab. Karo"
+    if "Komoditas" not in df.columns:
+        df["Komoditas"] = "Cabai Merah"
+    if "Produksi_kw" not in df.columns:
+        df["Produksi_kw"] = 10000.0
+    if "Luas_Panen_ha" not in df.columns:
+        df["Luas_Panen_ha"] = df["Produksi_kw"] / 100.0
+    if "Harga_Produsen" not in df.columns:
+        df["Harga_Produsen"] = 25000.0
+    if "Harga_Konsumen" not in df.columns:
+        df["Harga_Konsumen"] = df["Harga_Produsen"] + 15000.0
+
+    # Bersihkan tipe data numerik & tahun (tanpa .0)
+    for num_col in ["Produksi_kw", "Luas_Panen_ha", "Harga_Produsen", "Harga_Konsumen"]:
+        df[num_col] = pd.to_numeric(df[num_col], errors="coerce").fillna(0.0)
+
+    tahun_num = pd.to_numeric(df["Tahun"], errors="coerce")
+    df["Tahun"] = np.where(
+        tahun_num.notna(),
+        tahun_num.fillna(0).astype(int).astype(str),
+        df["Tahun"].astype(str).str.strip(),
     )
-    fig.update_xaxes(
-        showgrid=False,
-        linecolor=GARIS,
-        title_text=xaxis_title,
-        tickangle=-40 if rotate_x else 0
-    )
-    fig.update_yaxes(
-        showgrid=True,
-        gridcolor="#F1F5F9",
-        zeroline=False,
-        title_text=yaxis_title
-    )
-    return fig
-
-
-# ==========================================
-# 3. KONEKSI DATABASE UTAMA
-# ==========================================
-
-@st.cache_data(ttl=300)
-def load_data():
-
-    database_url = st.secrets["datacabaisumut"]["url"]
-
-    conn = psycopg2.connect(
-        database_url,
-        sslmode="require",
-        connect_timeout=20,
-        application_name="SIMONICA_SU"
-    )
-
-    try:
-        query = """
-            SELECT
-                kode_cabai,
-                tahun,
-                kabupaten,
-                komoditas,
-                produksi_kw,
-                harga_produsen_per_kg,
-                harga_konsumen_per_kg
-            FROM public.cabai_pusat
-            ORDER BY tahun, kabupaten, komoditas
-        """
-
-        df = pd.read_sql_query(query, conn)
-
-    finally:
-        conn.close()
+    df["Kabupaten"] = df["Kabupaten"].astype(str).str.strip()
+    df["Komoditas"] = df["Komoditas"].astype(str).str.strip()
+    df["Margin_Harga"] = df["Harga_Konsumen"] - df["Harga_Produsen"]
 
     return df
 
 
-# ==========================================
-# 4. MEMUAT DAN MEMERIKSA DATA
-# ==========================================
-
-df = pd.DataFrame()
-
-try:
-    df = load_data()
-
-except Exception as e:
-    st.error(
-        f"Koneksi database belum berhasil: {e}. "
-        "Periksa pengaturan Secrets dan database Neon."
-    )
-    st.stop()
-
-if df is None or df.empty:
-    st.warning("Database belum memiliki data cabai.")
-    st.stop()
-
-kolom_angka = [
-    "tahun",
-    "produksi_kw",
-    "harga_produsen_per_kg",
-    "harga_konsumen_per_kg"
-]
-
-for kolom in kolom_angka:
-    df[kolom] = pd.to_numeric(df[kolom], errors="coerce")
-
-df["kabupaten"] = df["kabupaten"].astype(str)
-df["komoditas"] = df["komoditas"].astype(str)
-
-
-# ==========================================
-# 5. SIDEBAR DAN FILTER
-# ==========================================
-
-st.sidebar.markdown(
-    """
-    <div style="padding: 4px 0 6px 0;">
-        <div style="font-size: 22px; font-weight: 800; color: #B91C1C; letter-spacing: -0.02em;">
-            🌶️ SIMONICA-SU
-        </div>
-        <div style="font-size: 12.5px; color: #64748B; margin-top: 2px;">
-            Sistem Monitoring Cabai Sumatera Utara
-        </div>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
-
-st.sidebar.divider()
-
-halaman = st.sidebar.radio(
-    "NAVIGASI HALAMAN",
-    [
-        "Dashboard Utama",
-        "Produksi Cabai",
-        "Harga Cabai",
-        "Data Lengkap"
+@st.cache_data
+def load_data() -> tuple[pd.DataFrame, str]:
+    """Memuat dataset dari file lokal jika ada, atau memakai data contoh."""
+    candidate_files = [
+        "data_cabai.csv",
+        "data_cabai_sumut.csv",
+        "cabai_sumut.csv",
+        "data_cabai.xlsx",
+        "cabai_sumut.xlsx",
     ]
-)
+    for fname in candidate_files:
+        if os.path.exists(fname):
+            if fname.endswith(".xlsx"):
+                raw_df = pd.read_excel(fname)
+            else:
+                raw_df = pd.read_csv(fname)
+            return normalize_columns(raw_df), f"File lokal: {fname}"
 
+    return normalize_columns(generate_sample_data()), "Data simulasi bawaan (letakkan file CSV/Excel di folder repo untuk data asli)"
+
+
+def format_ringkas_kw(val: float) -> str:
+    """Format angka kwintal agar tidak kepanjangan di kartu metrik."""
+    if abs(val) >= 1_000_000:
+        return f"{val / 1_000_000:,.2f} Juta kw"
+    if abs(val) >= 1_000:
+        return f"{val / 1_000:,.1f} Ribu kw"
+    return f"{val:,.0f} kw"
+
+
+df, sumber_status = load_data()
+
+# ==========================================
+# 3. SIDEBAR: FILTER & NAVIGASI
+# ==========================================
+st.sidebar.markdown("## 🌶️ SIMONICA-SU")
+st.sidebar.caption("Sistem Monitoring Cabai Sumatera Utara")
 st.sidebar.divider()
-st.sidebar.markdown("#### 🎯 Filter Data")
+st.sidebar.markdown("### FILTER DATA")
 
-tahun_options = sorted(df["tahun"].dropna().unique().tolist())
-kabupaten_options = sorted(df["kabupaten"].dropna().unique().tolist())
-komoditas_options = sorted(df["komoditas"].dropna().unique().tolist())
-
-pilih_tahun = st.sidebar.multiselect(
+# Filter Tahun (sudah bersih tanpa .0)
+tahun_options = sorted(df["Tahun"].unique())
+selected_tahun = st.sidebar.multiselect(
     "Tahun",
     options=tahun_options,
-    default=tahun_options
+    default=tahun_options,
 )
 
-pilih_kabupaten = st.sidebar.multiselect(
-    "Kabupaten",
-    options=kabupaten_options,
-    default=kabupaten_options
-)
+# Filter Kabupaten dengan opsi Pilih Semua
+kab_options = sorted(df["Kabupaten"].unique())
+pilih_semua_kab = st.sidebar.checkbox("Pilih Semua Kabupaten/Kota", value=True)
+if pilih_semua_kab:
+    selected_kab = kab_options
+else:
+    default_kab = kab_options[:5] if len(kab_options) >= 5 else kab_options
+    selected_kab = st.sidebar.multiselect(
+        "Pilih Kabupaten/Kota",
+        options=kab_options,
+        default=default_kab,
+    )
 
-pilih_komoditas = st.sidebar.multiselect(
+# Filter Komoditas
+kom_options = sorted(df["Komoditas"].unique())
+selected_komoditas = st.sidebar.multiselect(
     "Komoditas",
-    options=komoditas_options,
-    default=komoditas_options
+    options=kom_options,
+    default=kom_options,
 )
 
-st.sidebar.markdown("---")
-st.sidebar.caption("Data bersumber dari database kelompok.")
+st.sidebar.divider()
+menu = st.sidebar.radio(
+    "NAVIGASI",
+    ["Dashboard Utama", "Produksi Cabai", "Harga Cabai", "Data Lengkap"],
+)
 
+st.sidebar.divider()
+st.sidebar.caption("Sumber: BPS & Dinas Pertanian Prov. Sumatera Utara")
+st.sidebar.caption(sumber_status)
 
-# ==========================================
-# 6. FILTER DATA
-# ==========================================
-
-data = df[
-    df["tahun"].isin(pilih_tahun)
-    & df["kabupaten"].isin(pilih_kabupaten)
-    & df["komoditas"].isin(pilih_komoditas)
+# Terapkan filter
+df_filtered = df[
+    df["Tahun"].isin(selected_tahun)
+    & df["Kabupaten"].isin(selected_kab)
+    & df["Komoditas"].isin(selected_komoditas)
 ].copy()
 
-if data.empty:
-    st.warning("Tidak ada data untuk kombinasi filter tersebut.")
-    st.stop()
-
-
 # ==========================================
-# 7. HEADER WEBSITE
+# 4. HEADER & PENGECEKAN DATA KOSONG
 # ==========================================
-
-st.markdown("""
-<div class="hero">
-    <div class="hero-badge">Provinsi Sumatera Utara</div>
-    <h1>🌶️ SIMONICA-SU</h1>
-    <p>
-        Sistem Monitoring Cabai Sumatera Utara — Platform terintegrasi untuk
-        memantau produksi, harga produsen, dan harga konsumen cabai di
-        seluruh kabupaten Sumatera Utara.
-    </p>
-</div>
-""", unsafe_allow_html=True)
-
 st.markdown(
-    f"""
-    <div class="status-bar">
-        <span>Halaman aktif: <strong style="color:#0F172A;">{halaman}</strong></span>
-        <span class="status-pill">{len(data):,} baris data tampil</span>
+    """
+    <div style="background: linear-gradient(135deg, #991b1b 0%, #dc2626 100%);
+                padding: 22px 26px;
+                border-radius: 14px;
+                color: #ffffff;
+                margin-bottom: 16px;">
+        <h1 style="margin: 0; font-size: 2rem; color: #ffffff;">🌶️ SIMONICA-SU</h1>
+        <p style="margin: 4px 0 0 0; font-size: 1.05rem; font-weight: 600; color: #fef2f2;">
+            Sistem Monitoring Cabai Sumatera Utara
+        </p>
+        <p style="margin: 8px 0 0 0; font-size: 0.92rem; color: #fee2e2;">
+            Platform pemantauan produksi, luas panen, harga produsen, harga konsumen, dan margin pemasaran cabai di Sumatera Utara.
+        </p>
     </div>
     """,
-    unsafe_allow_html=True
+    unsafe_allow_html=True,
 )
 
+if df_filtered.empty:
+    st.warning("Tidak ada data yang cocok dengan kombinasi filter saat ini. Silakan centang minimal satu pilihan pada Tahun, Kabupaten/Kota, dan Komoditas.")
+    st.stop()
+
+# Hitung metrik utama
+total_prod_kw = float(df_filtered["Produksi_kw"].sum())
+total_luas_ha = float(df_filtered["Luas_Panen_ha"].sum())
+avg_produsen = float(df_filtered["Harga_Produsen"].mean())
+avg_konsumen = float(df_filtered["Harga_Konsumen"].mean())
+avg_margin = float(df_filtered["Margin_Harga"].mean())
+jml_kab = int(df_filtered["Kabupaten"].nunique())
+
+st.caption(
+    f"Menampilkan **{len(df_filtered):,}** baris data | "
+    f"Tahun: **{', '.join(selected_tahun)}** | "
+    f"Komoditas: **{', '.join(selected_komoditas)}**"
+)
 
 # ==========================================
-# 8. DASHBOARD UTAMA
+# 5. HALAMAN BERDASARKAN MENU NAVIGASI
 # ==========================================
+if menu == "Dashboard Utama":
+    st.subheader("Ringkasan Informasi Cabai")
 
-if halaman == "Dashboard Utama":
-
-    st.markdown(
-        '<div class="section-title">📌 Ringkasan Informasi Cabai</div>',
-        unsafe_allow_html=True
-    )
-
-    total_produksi = data["produksi_kw"].sum()
-    rata_produsen = data["harga_produsen_per_kg"].mean()
-    rata_konsumen = data["harga_konsumen_per_kg"].mean()
-    jumlah_kabupaten = data["kabupaten"].nunique()
-
-    c1, c2, c3, c4 = st.columns(4)
-
-    c1.metric("Total Produksi", f"{total_produksi:,.0f} kw")
-
-    c2.metric(
-        "Rata-rata Harga Produsen",
-        f"Rp {rata_produsen:,.0f}"
-        if pd.notna(rata_produsen) else "-"
-    )
-
-    c3.metric(
-        "Rata-rata Harga Konsumen",
-        f"Rp {rata_konsumen:,.0f}"
-        if pd.notna(rata_konsumen) else "-"
-    )
-
-    c4.metric("Kabupaten Terdata", f"{jumlah_kabupaten}")
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
-    kiri, kanan = st.columns(2)
-
-    with kiri:
-        with st.container(border=True):
-            st.markdown('<div class="card-heading">Porsi Produksi per Komoditas</div>', unsafe_allow_html=True)
-            st.markdown('<div class="card-subtitle">Perbandingan kontribusi volume produksi (kw)</div>', unsafe_allow_html=True)
-
-            produksi = (
-                data.groupby("komoditas", as_index=False)
-                ["produksi_kw"].sum()
-            )
-
-            fig = px.pie(
-                produksi,
-                names="komoditas",
-                values="produksi_kw",
-                hole=0.58,
-                color_discrete_sequence=[MERAH, HIJAU, EMAS]
-            )
-            fig.update_traces(textposition="inside", textinfo="percent+label")
-            fig = style_chart(fig, height=340)
-            st.plotly_chart(fig, use_container_width=True)
-
-    with kanan:
-        with st.container(border=True):
-            st.markdown('<div class="card-heading">Perkembangan Produksi Tahunan</div>', unsafe_allow_html=True)
-            st.markdown('<div class="card-subtitle">Akumulasi total produksi cabai per tahun</div>', unsafe_allow_html=True)
-
-            produksi_tahun = (
-                data.groupby("tahun", as_index=False)
-                ["produksi_kw"].sum()
-            )
-
-            fig = px.bar(
-                produksi_tahun,
-                x="tahun",
-                y="produksi_kw",
-                text_auto=".2s",
-                color_discrete_sequence=[MERAH_MUDA]
-            )
-            fig = style_chart(
-                fig,
-                height=340,
-                xaxis_title="Tahun",
-                yaxis_title="Produksi (kw)"
-            )
-            st.plotly_chart(fig, use_container_width=True)
-
-    with st.container(border=True):
-        st.markdown('<div class="card-heading">Perbandingan Rata-rata Harga Cabai</div>', unsafe_allow_html=True)
-        st.markdown('<div class="card-subtitle">Rata-rata harga produsen dan harga konsumen per komoditas (Rp/kg)</div>', unsafe_allow_html=True)
-
-        harga = (
-            data.groupby("komoditas", as_index=False)[
-                ["harga_produsen_per_kg", "harga_konsumen_per_kg"]
-            ].mean()
+    k1, k2, k3, k4, k5 = st.columns(5)
+    with k1:
+        st.metric(
+            label="Total Produksi",
+            value=format_ringkas_kw(total_prod_kw),
+            delta=f"{total_luas_ha:,.0f} ha",
+            delta_color="off",
+        )
+    with k2:
+        st.metric(
+            label="Rata-rata Harga Produsen",
+            value=f"Rp {avg_produsen:,.0f}/kg",
+        )
+    with k3:
+        st.metric(
+            label="Rata-rata Harga Konsumen",
+            value=f"Rp {avg_konsumen:,.0f}/kg",
+        )
+    with k4:
+        st.metric(
+            label="Rata-rata Selisih Harga",
+            value=f"Rp {avg_margin:,.0f}/kg",
+            delta="Konsumen - Produsen",
+            delta_color="off",
+        )
+    with k5:
+        st.metric(
+            label="Wilayah Terdata",
+            value=f"{jml_kab} Kab/Kota",
         )
 
-        harga_long = harga.melt(
-            id_vars="komoditas",
-            var_name="jenis_harga",
-            value_name="harga"
+    st.divider()
+
+    g_kiri, g_kanan = st.columns(2)
+
+    with g_kiri:
+        st.markdown("### Porsi Produksi per Komoditas")
+        prod_kom = (
+            df_filtered.groupby("Komoditas", as_index=False)["Produksi_kw"]
+            .sum()
+            .sort_values("Produksi_kw", ascending=False)
         )
+        fig_kom = px.pie(
+            prod_kom,
+            names="Komoditas",
+            values="Produksi_kw",
+            hole=0.45,
+            labels={"Produksi_kw": "Produksi (kw)"},
+        )
+        fig_kom.update_traces(textposition="inside", textinfo="percent+label")
+        st.plotly_chart(fig_kom, use_container_width=True)
 
-        harga_long["jenis_harga"] = harga_long["jenis_harga"].map({
-            "harga_produsen_per_kg": "Harga Produsen",
-            "harga_konsumen_per_kg": "Harga Konsumen"
-        })
-
-        fig = px.bar(
-            harga_long,
-            x="komoditas",
-            y="harga",
-            color="jenis_harga",
+    with g_kanan:
+        st.markdown("### Tren Produksi Tahunan")
+        prod_thn = (
+            df_filtered.groupby(["Tahun", "Komoditas"], as_index=False)["Produksi_kw"]
+            .sum()
+            .sort_values("Tahun")
+        )
+        fig_thn = px.bar(
+            prod_thn,
+            x="Tahun",
+            y="Produksi_kw",
+            color="Komoditas",
             barmode="group",
-            color_discrete_sequence=[HIJAU, MERAH],
+            text_auto=".3s",
             labels={
-                "komoditas": "Komoditas",
-                "harga": "Harga (Rp/kg)",
-                "jenis_harga": "Jenis Harga"
+                "Tahun": "Tahun",
+                "Produksi_kw": "Produksi (kw)",
+            },
+        )
+        st.plotly_chart(fig_thn, use_container_width=True)
+
+    st.markdown("### Perbandingan Rata-rata Harga Produsen vs Konsumen")
+    harga_kom = (
+        df_filtered.groupby("Komoditas", as_index=False)[
+            ["Harga_Produsen", "Harga_Konsumen", "Margin_Harga"]
+        ]
+        .mean()
+    )
+    harga_melt = harga_kom.melt(
+        id_vars="Komoditas",
+        value_vars=["Harga_Produsen", "Harga_Konsumen"],
+        var_name="Tingkat Harga",
+        value_name="Harga_Rp_Kg",
+    )
+    label_tingkat = {
+        "Harga_Produsen": "Harga Produsen",
+        "Harga_Konsumen": "Harga Konsumen",
+    }
+    harga_melt["Tingkat Harga"] = harga_melt["Tingkat Harga"].replace(label_tingkat)
+
+    fig_harga = px.bar(
+        harga_melt,
+        x="Komoditas",
+        y="Harga_Rp_Kg",
+        color="Tingkat Harga",
+        barmode="group",
+        text_auto=",.0f",
+        labels={
+            "Komoditas": "Komoditas",
+            "Harga_Rp_Kg": "Harga (Rp/kg)",
+            "Tingkat Harga": "Tingkat Harga",
+        },
+    )
+    st.plotly_chart(fig_harga, use_container_width=True)
+
+elif menu == "Produksi Cabai":
+    st.subheader("Analisis Produksi & Luas Panen Cabai")
+
+    p1, p2, p3 = st.columns(3)
+    with p1:
+        st.metric("Total Produksi", format_ringkas_kw(total_prod_kw))
+    with p2:
+        st.metric("Total Luas Panen", f"{total_luas_ha:,.0f} ha")
+    with p3:
+        produktivitas = (total_prod_kw / total_luas_ha) if total_luas_ha > 0 else 0.0
+        st.metric("Rata-rata Produktivitas", f"{produktivitas:,.2f} kw/ha")
+
+    st.divider()
+
+    top_kab = (
+        df_filtered.groupby("Kabupaten", as_index=False)["Produksi_kw"]
+        .sum()
+        .sort_values("Produksi_kw", ascending=False)
+        .head(15)
+    )
+    fig_top_kab = px.bar(
+        top_kab.sort_values("Produksi_kw", ascending=True),
+        x="Produksi_kw",
+        y="Kabupaten",
+        orientation="h",
+        text_auto=".3s",
+        title="Top 15 Kabupaten/Kota dengan Produksi Tertinggi",
+        labels={
+            "Produksi_kw": "Total Produksi (kw)",
+            "Kabupaten": "Kabupaten/Kota",
+        },
+    )
+    st.plotly_chart(fig_top_kab, use_container_width=True)
+
+    st.markdown("### Ringkasan Produksi per Kabupaten/Kota")
+    tabel_prod = (
+        df_filtered.groupby(["Kabupaten", "Komoditas"], as_index=False)[
+            ["Produksi_kw", "Luas_Panen_ha"]
+        ]
+        .sum()
+        .sort_values("Produksi_kw", ascending=False)
+    )
+    st.dataframe(tabel_prod, use_container_width=True, hide_index=True)
+
+elif menu == "Harga Cabai":
+    st.subheader("Analisis Harga Produsen, Harga Konsumen & Selisih")
+
+    h1, h2, h3 = st.columns(3)
+    with h1:
+        st.metric("Rata-rata Harga Produsen", f"Rp {avg_produsen:,.0f}/kg")
+    with h2:
+        st.metric("Rata-rata Harga Konsumen", f"Rp {avg_konsumen:,.0f}/kg")
+    with h3:
+        st.metric("Rata-rata Selisih Harga", f"Rp {avg_margin:,.0f}/kg")
+
+    st.divider()
+
+    tren_harga = (
+        df_filtered.groupby(["Tahun", "Komoditas"], as_index=False)[
+            ["Harga_Produsen", "Harga_Konsumen"]
+        ]
+        .mean()
+        .sort_values("Tahun")
+    )
+    tren_melt = tren_harga.melt(
+        id_vars=["Tahun", "Komoditas"],
+        value_vars=["Harga_Produsen", "Harga_Konsumen"],
+        var_name="Jenis_Harga",
+        value_name="Harga_Rp_Kg",
+    )
+    tren_melt["Seri"] = (
+        tren_melt["Komoditas"]
+        + " - "
+        + tren_melt["Jenis_Harga"].replace(
+            {
+                "Harga_Produsen": "Produsen",
+                "Harga_Konsumen": "Konsumen",
             }
         )
-        fig = style_chart(
-            fig,
-            height=380,
-            xaxis_title="Komoditas",
-            yaxis_title="Harga (Rp/kg)"
-        )
-        st.plotly_chart(fig, use_container_width=True)
-
-
-# ==========================================
-# 9. PRODUKSI CABAI
-# ==========================================
-
-elif halaman == "Produksi Cabai":
-
-    st.markdown(
-        '<div class="section-title">📊 Statistik Produksi Cabai</div>',
-        unsafe_allow_html=True
     )
 
-    with st.container(border=True):
-        st.markdown('<div class="card-heading">Tren Produksi per Tahun</div>', unsafe_allow_html=True)
-        st.markdown('<div class="card-subtitle">Pergerakan volume produksi berdasarkan komoditas</div>', unsafe_allow_html=True)
+    fig_tren_harga = px.line(
+        tren_melt,
+        x="Tahun",
+        y="Harga_Rp_Kg",
+        color="Seri",
+        markers=True,
+        title="Perkembangan Rata-rata Harga per Tahun (Rp/kg)",
+        labels={
+            "Tahun": "Tahun",
+            "Harga_Rp_Kg": "Harga (Rp/kg)",
+            "Seri": "Komoditas & Tingkat Harga",
+        },
+    )
+    st.plotly_chart(fig_tren_harga, use_container_width=True)
 
-        produksi_tahun = (
-            data.groupby(["tahun", "komoditas"], as_index=False)
-            ["produksi_kw"].sum()
-        )
+    st.markdown("### Rata-rata Harga per Kabupaten/Kota")
+    tabel_harga = (
+        df_filtered.groupby(["Kabupaten", "Komoditas"], as_index=False)[
+            ["Harga_Produsen", "Harga_Konsumen", "Margin_Harga"]
+        ]
+        .mean()
+        .round(0)
+        .sort_values("Margin_Harga", ascending=False)
+    )
+    st.dataframe(tabel_harga, use_container_width=True, hide_index=True)
 
-        fig = px.line(
-            produksi_tahun,
-            x="tahun",
-            y="produksi_kw",
-            color="komoditas",
-            markers=True,
-            color_discrete_sequence=[MERAH, HIJAU, EMAS],
-            labels={
-                "tahun": "Tahun",
-                "produksi_kw": "Produksi (kw)",
-                "komoditas": "Komoditas"
-            }
-        )
-        fig = style_chart(
-            fig,
-            height=400,
-            xaxis_title="Tahun",
-            yaxis_title="Produksi (kw)"
-        )
-        st.plotly_chart(fig, use_container_width=True)
+elif menu == "Data Lengkap":
+    st.subheader("Data Lengkap Terfilter")
 
-    with st.container(border=True):
-        st.markdown('<div class="card-heading">Produksi Berdasarkan Kabupaten</div>', unsafe_allow_html=True)
-        st.markdown('<div class="card-subtitle">Perbandingan produksi antar kabupaten/kota di Sumatera Utara</div>', unsafe_allow_html=True)
-
-        produksi_kabupaten = (
-            data.groupby(["kabupaten", "komoditas"], as_index=False)
-            ["produksi_kw"].sum()
-        )
-
-        fig = px.bar(
-            produksi_kabupaten,
-            x="kabupaten",
-            y="produksi_kw",
-            color="komoditas",
-            barmode="group",
-            color_discrete_sequence=[MERAH, HIJAU, EMAS],
-            labels={
-                "kabupaten": "Kabupaten",
-                "produksi_kw": "Produksi (kw)",
-                "komoditas": "Komoditas"
-            }
-        )
-        fig = style_chart(
-            fig,
-            height=480,
-            xaxis_title="Kabupaten",
-            yaxis_title="Produksi (kw)",
-            rotate_x=True
-        )
-        st.plotly_chart(fig, use_container_width=True)
-
-
-# ==========================================
-# 10. HARGA CABAI
-# ==========================================
-
-elif halaman == "Harga Cabai":
-
-    st.markdown(
-        '<div class="section-title">💰 Statistik Harga Cabai</div>',
-        unsafe_allow_html=True
+    csv_bytes = df_filtered.to_csv(index=False).encode("utf-8")
+    st.download_button(
+        label="Unduh Data Terfilter (CSV)",
+        data=csv_bytes,
+        file_name="simonica_su_data_terfilter.csv",
+        mime="text/csv",
     )
 
-    with st.container(border=True):
-        jenis_harga = st.selectbox(
-            "Pilih jenis harga",
-            ["Harga Produsen", "Harga Konsumen"]
-        )
-
-        kolom_harga = (
-            "harga_produsen_per_kg"
-            if jenis_harga == "Harga Produsen"
-            else "harga_konsumen_per_kg"
-        )
-
-        st.markdown(f'<div class="card-heading">Perkembangan {jenis_harga} Tahunan</div>', unsafe_allow_html=True)
-        st.markdown('<div class="card-subtitle">Rata-rata harga per kilogram (Rp/kg) sepanjang tahun</div>', unsafe_allow_html=True)
-
-        harga_tahun = (
-            data.groupby(["tahun", "komoditas"], as_index=False)
-            [kolom_harga].mean()
-        )
-
-        fig = px.line(
-            harga_tahun,
-            x="tahun",
-            y=kolom_harga,
-            color="komoditas",
-            markers=True,
-            color_discrete_sequence=[MERAH, HIJAU, EMAS],
-            labels={
-                "tahun": "Tahun",
-                kolom_harga: "Harga (Rp/kg)",
-                "komoditas": "Komoditas"
-            }
-        )
-        fig = style_chart(
-            fig,
-            height=400,
-            xaxis_title="Tahun",
-            yaxis_title="Harga (Rp/kg)"
-        )
-        st.plotly_chart(fig, use_container_width=True)
-
-    with st.container(border=True):
-        st.markdown(f'<div class="card-heading">Perbandingan {jenis_harga} Antar Kabupaten</div>', unsafe_allow_html=True)
-        st.markdown('<div class="card-subtitle">Rata-rata harga (Rp/kg) di tiap kabupaten/kota</div>', unsafe_allow_html=True)
-
-        harga_kabupaten = (
-            data.groupby(["kabupaten", "komoditas"], as_index=False)
-            [kolom_harga].mean()
-        )
-
-        fig = px.bar(
-            harga_kabupaten,
-            x="kabupaten",
-            y=kolom_harga,
-            color="komoditas",
-            barmode="group",
-            color_discrete_sequence=[MERAH, HIJAU, EMAS],
-            labels={
-                "kabupaten": "Kabupaten",
-                kolom_harga: "Harga (Rp/kg)",
-                "komoditas":
+    st.dataframe(df_filtered, use_container_width=True, hide_index=True)
