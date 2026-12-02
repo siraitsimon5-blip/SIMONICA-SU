@@ -27,7 +27,7 @@ def ambil_data(database_url, nama_komoditas):
                     produksi_kw,
                     harga_produsen_per_kg,
                     harga_konsumen_per_kg
-                FROM public.cabai_pusat
+                FROM public.cabai
             """)
 
             rows = cur.fetchall()
