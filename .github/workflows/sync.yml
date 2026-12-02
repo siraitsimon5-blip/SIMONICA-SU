@@ -1,0 +1,36 @@
+name: SIMONICA-SU Database Synchronization
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simonica-su-sync
+  cancel-in-progress: false
+
+jobs:
+  synchronize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      DBS_CMK: ${{ secrets.DBS_CMK }}
+      DBS_CR: ${{ secrets.DBS_CR }}
+      DBS_CABAI_SUMUT: ${{ secrets.DBS_CABAI_SUMUT }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run database synchronization
+        run: python sync.py
