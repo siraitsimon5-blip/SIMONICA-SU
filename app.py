@@ -136,17 +136,20 @@ def load_data():
 # 4. MEMUAT DAN MEMERIKSA DATA
 # ==========================================
 
+# DIUBAH: Inisialisasi df terlebih dahulu dan tampilkan detail error jika gagal
+df = pd.DataFrame()
+
 try:
     df = load_data()
 
 except Exception as e:
     st.error(
-        "Koneksi database belum berhasil. "
+        f"Koneksi database belum berhasil: {e}. "
         "Periksa pengaturan Secrets dan database Neon."
     )
     st.stop()
 
-if df.empty:
+if df is None or df.empty:
     st.warning("Database belum memiliki data cabai.")
     st.stop()
 
